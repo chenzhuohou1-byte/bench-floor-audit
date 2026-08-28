@@ -1,0 +1,44 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # No third-party dependencies by design, so there is nothing to install.
+      - name: Operator tests
+        run: python3 tests/test_operators.py
+
+      # The tool gates itself. `tightened.py` must hold a floor of exactly zero:
+      # if a future change makes any check payable on a wrong answer, this fails.
+      - name: Gate the tightened example at floor 0
+        run: |
+          python3 -m bfa.cli --grader examples/tightened.py:grade \
+                             --bank examples/bank.json \
+                             --gate --threshold 0.0
+
+      # The inverse assertion. `leaky.py` must keep failing the same gate —
+      # otherwise the leaky/tightened contrast the README is built on has rotted
+      # and every floor number in it would be unfalsifiable.
+      - name: Leaky example must still fail that gate
+        run: |
+          if python3 -m bfa.cli --grader examples/leaky.py:grade \
+                                --bank examples/bank.json \
+                                --gate --threshold 0.0 > /dev/null 2>&1; then
+            echo "examples/leaky.py passed a zero-floor gate — it is supposed to leak."
+            exit 1
+          fi

@@ -1,5 +1,10 @@
 # bench-floor-audit
 
+[![tests](https://github.com/chenzhuohou1-byte/bench-floor-audit/actions/workflows/tests.yml/badge.svg)](https://github.com/chenzhuohou1-byte/bench-floor-audit/actions/workflows/tests.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![python](https://img.shields.io/badge/python-3.9%2B-blue.svg)](pyproject.toml)
+[![dependencies](https://img.shields.io/badge/dependencies-none-brightgreen.svg)](pyproject.toml)
+
 Measure how many points your benchmark grader hands out **regardless of whether the answer is right**.
 
 Take a model response that scored well. Replace every number in it with a wrong
@@ -56,7 +61,7 @@ the real score, you cannot tell which one you bought.
 ## Install
 
 ```
-git clone https://github.com/<you>/bench-floor-audit
+git clone https://github.com/chenzhuohou1-byte/bench-floor-audit
 cd bench-floor-audit
 pip install -e .        # no dependencies; Python 3.9+
 ```
@@ -178,8 +183,11 @@ and it is the single highest-yield change of the four.
 
 ## Limitations
 
-Read these before quoting a floor as if it were exact. Each one means the true
-floor is **at least** what is reported, possibly higher.
+Read these before quoting a floor as if it were exact. The first four mean the
+reported floor is a **lower** bound: the true floor is at least that, possibly
+higher. Number 6 runs the other way — the probe can manufacture a hit that was
+never there, making the reported floor too **high**. Number 5 and 7 are about
+what the number means once you start acting on it.
 
 1. **A positive factor preserves every sign.** `--factor 7.3` maps `-0.25` to
    `-1.825`; both are negative. A check that only reads `abs(x)` or only tests
@@ -200,7 +208,42 @@ floor is **at least** what is reported, possibly higher.
    by failing everybody. Always report the real score next to it — if the floor
    fell and the real score fell with it, you removed correct answers, not free
    points. `tests/test_operators.py` asserts exactly this about the bundled
-   example.
+   example. See 7 for the one case where this test misfires.
+6. **The probe can manufacture a hit.** If the ratio between two of the rubric's
+   own anchors happens to equal one of the factors the probe multiplies by, then
+   perturbing the first anchor lands it exactly on the second, and the check fires
+   on a position that was never in the response. **This is the one case where the
+   reported floor is too high rather than too low.** Seen in the field: a rubric
+   anchored on both `u = 0.01414` and `3u = 0.04243`, with `3.0` in the factor set
+   — the probe turned one anchor into the other and reported 0.385 of free points
+   that did not exist. Anchor pairs in a 2:1 or 3:1 ratio are common (half-width
+   vs full-width, radius vs diameter, one-sided vs two-sided), so before believing
+   a non-zero floor: take the task's anchors, compute their pairwise ratios, and
+   check whether any ratio is in your factor set. Fixes are either to vary
+   `--factor`, or to carry more significant digits in the anchor so the collision
+   no longer lands inside the tolerance window.
+7. **After remediation, a lower real score is usually correct.** Limitation 5 says
+   a floor that fell together with the real score means you removed correct
+   answers. That holds only when you *delete* free-point checks. If you
+   redistribute their weight onto the substantive checks — which you must, or a
+   fully correct answer can no longer reach 1.0 — the arithmetic forces a drop.
+   With `w₀` the weight you zeroed and `S` the answer's score on the remaining
+   substantive checks:
+
+   ```
+   before = w₀ + S          after = S / (1 − w₀)
+   after ≥ before     ⟺     S ≥ 1 − w₀
+   ```
+
+   Only answers already near full marks on the substantive checks hold their
+   score; every answer with a gap must lose points — which is the entire point,
+   because those were the free ones. Do not read it as a regression. The
+   acceptance criteria that do survive this: (a) the reference answer still
+   self-scores 1.0, (b) the floor fell, (c) every drop is attributed, check by
+   check, to a removed free point rather than to a newly introduced false
+   negative. (c) is the one that does the work — without it you will be tempted
+   to loosen a substantive check to win back a number, which trades a false
+   positive for a false negative and undoes the audit.
 
 ## Reading a report
 
@@ -216,6 +259,13 @@ floor is **at least** what is reported, possibly higher.
   the other half of the job and out of scope here. One transferable rule: put
   tolerance in the shared grading layer, never inline in a single task's
   `grade()`. A false negative is a defect of the grader, not of the question.
+- **A non-zero floor that will not come down** — before tightening further, check
+  limitation 6 (the probe may be manufacturing the hit) and ask whether the
+  surviving check is a *text* conclusion. A check that reads only words is
+  invisible to `perturb` by construction: no amount of tightening moves it, and
+  attempts to force it down buy false negatives at zero floor benefit. Those
+  belong to `label`, and if `label` has no pair for them they are simply
+  uncovered — report that rather than hiding it in a tightening pass.
 
 ## CI
 
@@ -226,6 +276,12 @@ bfa --grader mygrader:grade --bank bank.json --gate --threshold 0.30
 Exit 1 if any task's mixed floor exceeds the threshold, so a commit that
 loosens a check fails the build. 0.30 is a starting point, not a target; the
 target is 0.
+
+This repo gates itself the same way — see `.github/workflows/tests.yml`, which
+asserts both directions: `examples/tightened.py` must hold a floor of exactly 0,
+and `examples/leaky.py` must keep *failing* that gate. The second assertion is
+the one that keeps the README honest: if the leaky example ever quietly stopped
+leaking, every floor number quoted here would become unfalsifiable.
 
 ```
 bfa --grader mygrader:grade --bank bank.json --format markdown --out out/floor.md
@@ -249,4 +305,9 @@ Clean-room implementation of a method, with a toy example bank. The physics in
 no real benchmark content, no model names and no measured scores from any
 grader other than the two examples here. Bring your own bank.
 
-MIT.
+The two field observations quoted in limitations 6 and 7 are properties of the
+method, not of any particular benchmark: 6 is a collision between a factor set
+and a rubric's own anchor ratios, 7 is arithmetic. Neither carries anything about
+what was being graded.
+
+MIT — see [LICENSE](LICENSE).
