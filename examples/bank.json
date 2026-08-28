@@ -1,0 +1,49 @@
+{
+  "tasks": [
+    {
+      "task_id": "toy-01-damped-oscillator",
+      "prompt": "A block of mass 2.00 kg sits on a spring of stiffness 50.0 N/m and feels a linear drag force with coefficient 4.00 kg/s. Report the decay rate of the amplitude envelope, and state whether the motion is underdamped or overdamped.",
+      "labels": [["underdamped", "overdamped"]],
+      "protect": [],
+      "payload": { "target": 1.0, "unit": "s^-1", "regime": "underdamped" }
+    },
+    {
+      "task_id": "toy-02-gas-expansion",
+      "prompt": "One mole of an ideal monatomic gas starts at 300 K and doubles its volume with no heat exchanged and no dissipation. Report the final temperature, and state whether the process is adiabatic or isothermal.",
+      "labels": [["adiabatic", "isothermal"]],
+      "protect": [],
+      "payload": { "target": 189.0, "unit": "K", "regime": "adiabatic" }
+    },
+    {
+      "task_id": "toy-03-equilibrium-offset",
+      "prompt": "A control node obeys dV/dt = -a V - c, with a = 4.00 1/s and c = 1.00 V/s. Report the equilibrium voltage, and state whether that equilibrium is stable or unstable.",
+      "labels": [["stable", "unstable"]],
+      "protect": [],
+      "payload": { "target": -0.25, "unit": "V", "regime": "stable" }
+    },
+    {
+      "task_id": "toy-04-no-fixture-yet",
+      "prompt": "A photon of wavelength 500 nm is absorbed by an atom initially at rest with mass 3.82e-26 kg. Report the recoil speed, and state whether the recoil is relativistic or nonrelativistic.",
+      "labels": [["relativistic", "nonrelativistic"]],
+      "protect": ["3.82e-26"],
+      "payload": { "target": 0.0347, "unit": "m/s", "regime": "nonrelativistic" }
+    }
+  ],
+  "responses": [
+    {
+      "task_id": "toy-01-damped-oscillator",
+      "model": "toy-fixture",
+      "text": "The equation of motion is m x'' + b x' + k x = 0.\n\nUndamped angular frequency: omega = sqrt(k/m) = sqrt(50.0 / 2.00) = 5.00 rad/s.\nEnvelope decay rate: gamma = b / (2.00 m) = 4.00 / 4.00 = 1.00 s^-1.\n\nBecause gamma is well below the undamped frequency, the discriminant is\nnegative and the system oscillates while decaying.\n\nAnswer: gamma = 1.00 s^-1, underdamped\n"
+    },
+    {
+      "task_id": "toy-02-gas-expansion",
+      "model": "toy-fixture",
+      "text": "No heat exchanged and no dissipation means the process is reversible and\nadiabatic, so T V^(gamma-1) is conserved with gamma = 1.667 for a monatomic gas.\n\nT_final = 300 K * (0.500)^(0.667) = 300 K * 0.630 = 189.0 K\n\nAnswer: 189.0 K, adiabatic\n"
+    },
+    {
+      "task_id": "toy-03-equilibrium-offset",
+      "model": "toy-fixture",
+      "text": "Setting dV/dt = 0 gives -a V - c = 0, so V = -c/a.\n\nV = -1.00 / 4.00 = -0.250 V\n\nThe coefficient a = 4.00 1/s is positive, so a small displacement from\nequilibrium decays back; the equilibrium is stable.\n\nAnswer: V = -0.250 V, stable\n"
+    }
+  ]
+}
